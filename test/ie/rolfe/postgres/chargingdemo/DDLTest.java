@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.sql.*;
+import java.util.Set;
 
 import static ie.rolfe.postgres.chargingdemo.ReferenceData.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,6 +25,8 @@ class DDLTest {
 
     private static final String TEST_JSON_REPLACE = "NEW_LOYALTY_NUMBER";
     private static final String TEST_JSON_OBJECT = "{}";
+    // Payload for the NEW_LOYALTY_NUMBER delta update: the new card number, not a JSON document
+    private static final long TEST_LOYALTY_NUMBER = 12345;
     final long NEW_USER_ID = 43;
     final long TEST_USER_ID = 42;
     final long BAD_USER_ID = 2;
@@ -392,7 +395,7 @@ class DDLTest {
             PreparedStatement cs = connection.prepareStatement("SELECT * FROM UpdateLockedUser(?,?,?,?)");
             cs.setLong(1, BAD_USER_ID);
             cs.setLong(2, TEST_SESSION_ID);
-            cs.setString(3, TEST_JSON_OBJECT);
+            cs.setString(3, Long.toString(TEST_LOYALTY_NUMBER));
             cs.setString(4, TEST_JSON_REPLACE);
             cs.execute();
 
@@ -940,7 +943,7 @@ class DDLTest {
             PreparedStatement cs = connection.prepareStatement("SELECT * FROM UpdateLockedUser(?,?,?,?)");
             cs.setLong(1, TEST_USER_ID);
             cs.setLong(2, TEST_SESSION_ID);
-            cs.setString(3, TEST_JSON_OBJECT);
+            cs.setString(3, Long.toString(TEST_LOYALTY_NUMBER));
             cs.setString(4, TEST_JSON_REPLACE);
             cs.execute();
 
@@ -978,6 +981,14 @@ class DDLTest {
                 fail("UpdateUserRealUser: Saw " + lockingSessionId + ", expected " + Long.MIN_VALUE);
             }
 
+            //
+            // ...and the new loyalty number is in the JSON (via the generated column)
+            long cardId = getLongFromUserTable("user_json_cardid");
+
+            if (cardId != TEST_LOYALTY_NUMBER) {
+                fail("UpdateUserRealUser: loyalty card is " + cardId + ", expected " + TEST_LOYALTY_NUMBER);
+            }
+
         } catch (SQLException e) {
             BaseChargingDemo.msg(e.getMessage());
             fail(e);
@@ -1009,7 +1020,7 @@ class DDLTest {
             cs = connection.prepareStatement("SELECT * FROM UpdateLockedUser(?,?,?,?)");
             cs.setLong(1, TEST_USER_ID);
             cs.setLong(2, TEST_SESSION_ID);
-            cs.setString(3, TEST_JSON_OBJECT);
+            cs.setString(3, Long.toString(TEST_LOYALTY_NUMBER));
             cs.setString(4, TEST_JSON_REPLACE);
             cs.execute();
 
@@ -1324,48 +1335,51 @@ class DDLTest {
         return getLongFromUserTable(fieldName, TEST_USER_ID, false);
     }
 
+    /**
+     * Columns of user_table that tests read with getLongFromUserTable.
+     */
+    private static final Set<String> USER_TABLE_COLUMNS = Set.of("userid", "user_balance", "user_softlock_sessionid", "user_json_cardid");
+
+    /**
+     * Read one of a user's values straight from its table. allocated_amount comes from
+     * user_usage_table: the row with the highest sessionid, or the sum over all sessions if
+     * addValues is true. Anything else comes from user_table.
+     * <p>
+     * The SingleStore version read these from GetUser's result sets, but a PostgreSQL function
+     * returns a single result set, and GetUser only returns userid.
+     *
+     * @return the value, or Long.MIN_VALUE if there is no row or the value is null
+     */
     private long getLongFromUserTable(String fieldName, long userId, boolean addValues) {
 
-        long value = Long.MIN_VALUE;
-        long totalValue = Long.MIN_VALUE;
+        final String sql;
+        if (fieldName.equals("allocated_amount")) {
+            sql = addValues
+                    ? "SELECT SUM(allocated_amount) FROM user_usage_table WHERE userid = ?"
+                    : "SELECT allocated_amount FROM user_usage_table WHERE userid = ? ORDER BY sessionid DESC LIMIT 1";
+        } else if (USER_TABLE_COLUMNS.contains(fieldName)) {
+            sql = "SELECT " + fieldName + " FROM user_table WHERE userid = ?";
+        } else {
+            throw new IllegalArgumentException("getLongFromUserTable: unknown field " + fieldName);
+        }
 
-        try {
-            PreparedStatement cs = connection.prepareStatement("SELECT * FROM GetUser(?)");
-            cs.setLong(1, userId);
-            cs.execute();
-
-            int rowCount = 0;
-
-
-            do {
-                try (ResultSet resultSet = cs.getResultSet()) {
-                    if (resultSet != null && hasColumn(resultSet, fieldName)) {
-                        while (resultSet.next()) {
-                            rowCount++;
-                            value = resultSet.getLong(fieldName);
-                            if (resultSet.wasNull()) {
-                                value = Long.MIN_VALUE;
-                            }
-                            totalValue += value;
-                        }
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setLong(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    long value = rs.getLong(1);
+                    if (!rs.wasNull()) {
+                        return value;
                     }
-                } catch (SQLException e) {
-                    BaseChargingDemo.msg(e.getMessage());
-                    fail(e);
-                    throw new RuntimeException(e);
                 }
-            } while (cs.getMoreResults());
-
+            }
         } catch (SQLException e) {
             BaseChargingDemo.msg(e.getMessage());
             fail(e);
             throw new RuntimeException(e);
         }
 
-        if (addValues) {
-            return totalValue;
-        }
-        return value;
+        return Long.MIN_VALUE;
     }
 
 }

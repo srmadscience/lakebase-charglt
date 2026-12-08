@@ -481,6 +481,19 @@ Example — 100 users, 1 tpms, 60 seconds, stats every 15 seconds, 100-byte JSON
 hostname usercount tpms username password
 ```
 
+## Tests
+
+`DDLTest` calls each function and checks its status codes and the rows it changes. `mvn test` (and so
+`mvn package`) runs it, so it needs a `charglt` database with both DDL files loaded, on port 5432. Set
+`PG_HOST`, `PG_USER` and `PG_PASSWORD` to point at it (the tests ignore `PG_PORT`, `PG_DATABASE` and
+`PG_SSLMODE`, so use a plain PostgreSQL server rather than Lakebase):
+
+```
+PG_HOST=127.0.0.1 PG_USER=root PG_PASSWORD=... mvn test
+```
+
+To build without a database, use `mvn package -DskipTests`.
+
 ## Schema notes
 
 * `user_table.user_json_object` is stored as `JSONB`.
