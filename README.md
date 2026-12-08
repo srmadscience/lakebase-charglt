@@ -10,6 +10,7 @@ Far more documentation about the benchmark itself is available at the link above
 ## See Also:
 
 * [aerospike-charglt](https://github.com/srmadscience/aerospike-charglt)
+* [mariadb-charglt](https://github.com/srmadscience/mariadb-charglt)
 * [mongodb-charglt](https://github.com/srmadscience/mongodb-charglt)
 * [mysql-charglt](https://github.com/srmadscience/mysql-charglt)
 * [oracle-charglt](https://github.com/srmadscience/oracle-charglt)
