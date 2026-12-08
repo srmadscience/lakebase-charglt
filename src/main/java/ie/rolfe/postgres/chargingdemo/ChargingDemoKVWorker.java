@@ -76,8 +76,13 @@ public class ChargingDemoKVWorker extends BaseChargingDemo implements Runnable, 
                 if (request != null) {
 
                     shc.reportLatency(BaseChargingDemo.QUEUE_LAG, request.createMS, "Time spent in request queue", 10000);
-                    doKVtransaction(request.userCount, request.jsonsize, request.deltaProportion, request.userState, request.oursession, getAndLock
-                            , request.startMs, r, updateLockedUser, request.gson);
+                    try {
+                        doKVtransaction(request.userCount, request.jsonsize, request.deltaProportion, request.userState, request.oursession, getAndLock
+                                , request.startMs, r, updateLockedUser, request.gson);
+                    } finally {
+                        // Without this the user stays "in flight" and is never picked again
+                        request.userState[request.oursession].endTran();
+                    }
                 }
 
             } catch (Exception e) {
