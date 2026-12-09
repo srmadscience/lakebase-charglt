@@ -80,6 +80,8 @@ public class ChargingDemoKVStore extends BaseChargingDemo {
 
         } catch (Exception e) {
             msg(e.getMessage());
+            // Exit non-zero, or a failed run looks like a successful one
+            System.exit(1);
         }
 
     }
