@@ -495,6 +495,9 @@ PG_HOST=127.0.0.1 PG_USER=root PG_PASSWORD=... mvn test
 
 To build without a database, use `mvn package -DskipTests`.
 
+**`DDLTest` deletes every row in `user_table`, `user_usage_table` and `user_recent_transactions`**, so
+reload users with `CreateChargingDemoData` after running it.
+
 ## Schema notes
 
 * `user_table.user_json_object` is stored as `JSONB`.
