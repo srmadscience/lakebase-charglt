@@ -434,7 +434,7 @@ with the same transaction ID, after a random delay of up to 5 ms, doubling to a 
 includes the retries. If the row is still locked the call is abandoned: it changed nothing, and the next
 `ReportQuotaUsage` for that user reports the usage instead. Abandoned calls don't count towards TPS. Each run prints
 the number of attempts that found the row locked and the number of calls abandoned (counters `ROW_LOCKED` and
-`ROW_LOCKED_GAVE_UP`). Any other error still stops the worker.
+`ROW_LOCKED_GAVE_UP`). Any other error is logged, counted as a failed call, and the worker carries on.
 
 The `REPORT_QUOTA_USAGE` and `ADD_CREDIT` latencies leave out abandoned calls. Three more histograms include them:
 `LOCK_ATTEMPTS` (attempts per call), `RETRY_LOOP` (time in the retry loop, without the client's queue) and
