@@ -45,7 +45,7 @@ public class UserKVState {
     /**
      * When a transaction started, or zero if there isn't one.
      */
-    long txStartMicros = 0;
+    volatile long txStartMicros = 0;
 
     /**
      * Last time record was known to be locked by someone else...

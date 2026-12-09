@@ -76,12 +76,20 @@ public class ChargingDemoTransactionWorker extends BaseChargingDemo implements R
                 if (request != null) {
 
                     shc.reportLatency(BaseChargingDemo.QUEUE_LAG, request.createMS, "Time spent in request queue", 10000);
-                    doTransaction(users, request.randomuser, r, addCredit
-                            , request.pid, request.createMS, reportUsage, request.txId);
-                    users[request.randomuser].endTran();
+                    try {
+                        doTransaction(users, request.randomuser, r, addCredit
+                                , request.pid, request.createMS, reportUsage, request.txId);
+                    } catch (SQLException e) {
+                        // Don't let one failed call kill the worker - its queue would never drain and the
+                        // main thread would wait for it forever
+                        shc.incCounter("SQL_ERROR");
+                        workerMsg("Transaction failed: " + e.getMessage());
+                    } finally {
+                        users[request.randomuser].endTran();
+                    }
                 }
 
-            } catch (SQLException | InterruptedException e) {
+            } catch (InterruptedException e) {
                 throw new RuntimeException(e);
             }
 

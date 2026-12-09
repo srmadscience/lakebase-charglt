@@ -79,6 +79,12 @@ public class ChargingDemoKVWorker extends BaseChargingDemo implements Runnable, 
                     try {
                         doKVtransaction(request.userCount, request.jsonsize, request.deltaProportion, request.userState, request.oursession, getAndLock
                                 , request.startMs, r, updateLockedUser, request.gson);
+                    } catch (SQLException e) {
+                        // Don't let one failed call kill the worker - its queue would never drain and the
+                        // main thread would wait for it forever. The soft lock in the database expires by itself.
+                        shc.incCounter("SQL_ERROR");
+                        workerMsg("KV transaction failed: " + e.getMessage());
+                        request.userState[request.oursession].setStatus(UserKVState.STATUS_UNLOCKED);
                     } finally {
                         // Without this the user stays "in flight" and is never picked again
                         request.userState[request.oursession].endTran();

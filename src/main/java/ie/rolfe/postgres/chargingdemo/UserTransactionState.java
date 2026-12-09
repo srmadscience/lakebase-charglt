@@ -35,7 +35,7 @@ public class UserTransactionState {
     /**
      * When a transaction started, or zero if there isn't one.
      */
-    public long txStartMs = 0;
+    public volatile long txStartMs = 0;
 
     /**
      * Balance. Long.MAX_VALUE means we don't know...
